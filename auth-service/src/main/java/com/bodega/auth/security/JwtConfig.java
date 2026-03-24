@@ -1,8 +1,14 @@
 package com.bodega.auth.security;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,13 +30,19 @@ public class JwtConfig {
 
   @Bean
   public JwtEncoder jwtEncoder() {
-    return new NimbusJwtEncoder(secretKey());
+    JWKSource<SecurityContext> jwkSource = (jwkSelector, securityContext) ->
+        jwkSelector.select(
+            new JWKSet(
+                new OctetSequenceKey.Builder(secretKey())
+                    .build()
+            )
+        );
+
+    return new NimbusJwtEncoder(jwkSource);
   }
 
   private SecretKey secretKey() {
     byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-    // HS256 requires a reasonably strong key; for dev we rely on a sufficiently long default.
     return new SecretKeySpec(keyBytes, "HmacSHA256");
   }
 }
-
